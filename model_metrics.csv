@@ -1,0 +1,5 @@
+model,MAE,RMSE,MAPE_pct
+Linear Regression,28652.12,38091.9,3.472
+ARIMA,145373.51,216876.44,18.37
+Prophet,15435.02,18903.49,1.976
+Ensemble (weighted),,,

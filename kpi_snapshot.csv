@@ -1,0 +1,11 @@
+kpi_name,kpi_value
+total_revenue_ytd,11387930.96
+total_profit_ytd,3201747.14
+total_orders_ytd,18257.0
+unique_customers_ytd,1999.0
+avg_order_value_ytd,623.76
+profit_margin_pct_ytd,28.12
+revenue_yoy_growth_pct,10.3
+orders_yoy_growth_pct,10.64
+overall_churn_rate_pct,19.55
+avg_clv,9201.57

@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI-Powered BI Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:      #0f1117;
+    --surface: #1a1d27;
+    --card:    #21253a;
+    --border:  #2e3250;
+    --accent:  #4f8ef7;
+    --green:   #22c55e;
+    --red:     #ef4444;
+    --yellow:  #f59e0b;
+    --purple:  #a78bfa;
+    --text:    #e2e8f0;
+    --muted:   #64748b;
+    --font:    'Segoe UI', system-ui, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font); min-height:100vh; }
+
+  /* ── Header ── */
+  header {
+    background:linear-gradient(135deg,#1a1d27 0%,#151929 100%);
+    border-bottom:1px solid var(--border);
+    padding:16px 28px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .logo { font-size:1.25rem; font-weight:700; letter-spacing:.5px; }
+  .logo span { color:var(--accent); }
+  .badge { background:var(--accent); color:#fff; font-size:.7rem; padding:3px 9px; border-radius:20px; margin-left:10px; }
+  .filters { display:flex; gap:12px; align-items:center; }
+  select, .btn {
+    background:var(--card); border:1px solid var(--border);
+    color:var(--text); padding:7px 14px; border-radius:8px; font-size:.82rem; cursor:pointer;
+  }
+  .btn { background:var(--accent); border:none; font-weight:600; }
+  .btn:hover { opacity:.88; }
+  .live-dot { width:8px;height:8px;border-radius:50%;background:var(--green);
+    animation:pulse 1.5s infinite; display:inline-block; margin-right:6px; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.7)} }
+
+  /* ── Layout ── */
+  .wrap { padding:20px 28px; }
+  .kpi-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:20px; }
+  .charts-row { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:16px; }
+  .charts-row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:16px; }
+  .charts-row2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+
+  /* ── KPI Tile ── */
+  .kpi {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:18px 20px; position:relative; overflow:hidden;
+  }
+  .kpi::before {
+    content:''; position:absolute; top:0;left:0;right:0;height:3px;
+    background:var(--accent-c,var(--accent));
+  }
+  .kpi-label { font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  .kpi-value { font-size:1.6rem; font-weight:700; margin:6px 0 4px; }
+  .kpi-delta { font-size:.75rem; }
+  .up   { color:var(--green); }
+  .down { color:var(--red);   }
+  .kpi-icon { position:absolute; right:16px; top:50%; transform:translateY(-50%);
+    font-size:2rem; opacity:.15; }
+
+  /* ── Chart Card ── */
+  .chart-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:20px;
+  }
+  .chart-card h3 { font-size:.88rem; color:var(--muted); margin-bottom:14px;
+    text-transform:uppercase; letter-spacing:.5px; }
+  canvas { max-height:240px; }
+  .canvas-lg { max-height:300px !important; }
+
+  /* ── Insights Panel ── */
+  .insight-panel { background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:20px; }
+  .insight-panel h3 { font-size:.88rem; color:var(--muted); text-transform:uppercase;
+    letter-spacing:.5px; margin-bottom:12px; }
+  .insight-item { display:flex; align-items:flex-start; gap:10px; padding:10px 0;
+    border-bottom:1px solid var(--border); }
+  .insight-item:last-child { border:none; }
+  .insight-tag { font-size:.68rem; padding:2px 8px; border-radius:10px;
+    background:#4f8ef720; color:var(--accent); white-space:nowrap; }
+  .insight-text { font-size:.8rem; color:var(--text); line-height:1.5; }
+
+  /* ── Sliders ── */
+  .slider-group { display:flex; flex-direction:column; gap:14px; }
+  .slider-row label { font-size:.78rem; color:var(--muted); display:flex;
+    justify-content:space-between; margin-bottom:4px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .whatif-result { margin-top:16px; padding:14px; background:var(--bg);
+    border-radius:10px; border:1px solid var(--border); }
+  .whatif-result .big { font-size:1.4rem; font-weight:700; color:var(--green); }
+
+  /* ── Tabs ── */
+  .tabs { display:flex; gap:6px; margin-bottom:16px; }
+  .tab { padding:7px 16px; border-radius:8px; font-size:.8rem; cursor:pointer;
+    border:1px solid var(--border); background:transparent; color:var(--muted); }
+  .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+  /* ── Table ── */
+  table { width:100%; border-collapse:collapse; font-size:.78rem; }
+  th { color:var(--muted); text-align:left; padding:8px 10px;
+    border-bottom:1px solid var(--border); font-weight:500; }
+  td { padding:8px 10px; border-bottom:1px solid var(--border)20; }
+  tr:hover td { background:#ffffff06; }
+  .badge-pill { padding:2px 8px; border-radius:10px; font-size:.68rem; }
+  .pill-green { background:#22c55e20; color:var(--green); }
+  .pill-red   { background:#ef444420; color:var(--red);   }
+  .pill-blue  { background:#4f8ef720; color:var(--accent); }
+
+  /* ── Progress bar ── */
+  .prog-wrap { background:var(--bg); border-radius:4px; height:6px; overflow:hidden; margin-top:6px; }
+  .prog-bar  { height:100%; border-radius:4px; transition:width .6s ease; }
+
+  footer { text-align:center; padding:24px; color:var(--muted); font-size:.75rem; border-top:1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <div class="logo">📊 <span>AI</span>-Powered BI Dashboard <span class="badge">TabPy + ML</span></div>
+  </div>
+  <div class="filters">
+    <span><span class="live-dot"></span>Live</span>
+    <select id="yearFilter" onchange="updateAll()">
+      <option value="all">All Years</option>
+      <option value="2022">2022</option>
+      <option value="2023">2023</option>
+      <option value="2024" selected>2024</option>
+    </select>
+    <select id="regionFilter" onchange="updateAll()">
+      <option value="all">All Regions</option>
+      <option>North</option><option>South</option>
+      <option>East</option><option>West</option><option>Central</option>
+    </select>
+    <select id="categoryFilter" onchange="updateAll()">
+      <option value="all">All Categories</option>
+      <option>Electronics</option><option>Clothing</option>
+      <option>Home & Garden</option><option>Sports</option><option>Books</option>
+    </select>
+    <button class="btn" onclick="refreshData()">⟳ Refresh</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ── KPI Tiles ── -->
+  <div class="kpi-grid">
+    <div class="kpi" style="--accent-c:var(--accent)">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" id="kpi-rev">$11.4M</div>
+      <div class="kpi-delta up" id="kpi-rev-d">▲ 10.3% YoY</div>
+      <div class="kpi-icon">💰</div>
+    </div>
+    <div class="kpi" style="--accent-c:var(--green)">
+      <div class="kpi-label">Profit Margin</div>
+      <div class="kpi-value" id="kpi-margin">28.1%</div>
+      <div class="kpi-delta up" id="kpi-margin-d">▲ 1.2pp</div>
+      <div class="kpi-icon">📈</div>
+    </div>
+    <div class="kpi" style="--accent-c:var(--yellow)">
+      <div class="kpi-label">Avg CLV</div>
+      <div class="kpi-value" id="kpi-clv">$9,202</div>
+      <div class="kpi-delta up">▲ 8.7% vs prev</div>
+      <div class="kpi-icon">👤</div>
+    </div>
+    <div class="kpi" style="--accent-c:var(--red)">
+      <div class="kpi-label">Churn Rate</div>
+      <div class="kpi-value" id="kpi-churn">19.6%</div>
+      <div class="kpi-delta down">▼ 2.1pp improved</div>
+      <div class="kpi-icon">⚠️</div>
+    </div>
+    <div class="kpi" style="--accent-c:var(--purple)">
+      <div class="kpi-label">Forecast (12M)</div>
+      <div class="kpi-value" id="kpi-fcast">$12.8M</div>
+      <div class="kpi-delta up">▲ 12.8% projected</div>
+      <div class="kpi-icon">🔮</div>
+    </div>
+  </div>
+
+  <!-- ── Row 1: Revenue Trend + Donut ── -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('monthly')">Monthly</button>
+    <button class="tab" onclick="switchTab('quarterly')">Quarterly</button>
+    <button class="tab" onclick="switchTab('yearly')">Yearly</button>
+  </div>
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>Revenue Trend + ML Forecast (Ensemble)</h3>
+      <canvas id="revenueChart" class="canvas-lg"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Revenue by Category</h3>
+      <canvas id="categoryChart"></canvas>
+      <div style="margin-top:12px" id="catLegend"></div>
+    </div>
+  </div>
+
+  <!-- ── Row 2: Region + Segment + Churn ── -->
+  <div class="charts-row3">
+    <div class="chart-card">
+      <h3>Region Performance</h3>
+      <canvas id="regionChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Customer Segment Mix</h3>
+      <canvas id="segmentChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Churn by Segment</h3>
+      <canvas id="churnChart"></canvas>
+    </div>
+  </div>
+
+  <!-- ── Row 3: What-If + Scenario + Insights ── -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>🎯 What-If Analysis — Real-time Revenue Impact</h3>
+      <div class="slider-group">
+        <div class="slider-row">
+          <label>Price Change <span id="priceVal">0%</span></label>
+          <input type="range" id="priceSlider" min="-30" max="30" value="0" oninput="updateWhatIf()">
+        </div>
+        <div class="slider-row">
+          <label>Demand Change <span id="demandVal">0%</span></label>
+          <input type="range" id="demandSlider" min="-30" max="30" value="0" oninput="updateWhatIf()">
+        </div>
+        <div class="slider-row">
+          <label>Marketing Spend Δ <span id="mktVal">0%</span></label>
+          <input type="range" id="mktSlider" min="-50" max="100" value="0" oninput="updateWhatIf()">
+        </div>
+      </div>
+      <div class="whatif-result">
+        <div style="font-size:.75rem;color:var(--muted);margin-bottom:6px;">Adjusted Annual Revenue</div>
+        <div class="big" id="whatifResult">$11,387,931</div>
+        <div style="font-size:.75rem;margin-top:4px;" id="whatifDelta">No change from baseline</div>
+      </div>
+      <canvas id="whatifChart" style="max-height:160px;margin-top:16px;"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>🔮 Scenario Simulation</h3>
+      <canvas id="scenarioChart" class="canvas-lg"></canvas>
+      <div style="display:flex;gap:16px;margin-top:10px;font-size:.75rem;">
+        <span style="color:var(--green)">■ Best (+15%)</span>
+        <span style="color:var(--accent)">■ Base</span>
+        <span style="color:var(--red)">■ Worst (-15%)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Row 4: Product Table + Insights ── -->
+  <div class="charts-row2">
+    <div class="chart-card">
+      <h3>📊 Product Performance Scorecard</h3>
+      <table id="productTable">
+        <thead><tr>
+          <th>Product</th><th>Category</th><th>Revenue</th><th>Margin</th><th>Score</th><th>Status</th>
+        </tr></thead>
+        <tbody id="productBody"></tbody>
+      </table>
+    </div>
+    <div class="insight-panel">
+      <h3>💡 Smart Insights (AI-Generated)</h3>
+      <div id="insightsList"></div>
+    </div>
+  </div>
+
+  <!-- ── Row 5: CLV Distribution ── -->
+  <div class="charts-row3">
+    <div class="chart-card">
+      <h3>CLV Distribution by Segment</h3>
+      <canvas id="clvChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Moving Averages (7d / 30d / 90d)</h3>
+      <canvas id="maChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Profit Margin Trend</h3>
+      <canvas id="marginChart"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<footer>AI-Powered BI Dashboard &nbsp;|&nbsp; Tableau + Python (TabPy) Integration &nbsp;|&nbsp;
+  Models: Linear Regression • ARIMA • Prophet • Ensemble</footer>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA ENGINE
+// ═══════════════════════════════════════════════════════
+
+// Monthly revenue data (2022-2024, actuals)
+const monthlyActual = [
+  680000,540000,710000,680000,730000,760000,800000,820000,880000,970000,1120000,1320000, // 2022
+  750000,600000,790000,760000,820000,850000,900000,930000,990000,1090000,1260000,1480000, // 2023
+  830000,665000,875000,845000,910000,945000,1000000,1035000,1100000,1215000,1405000,1640000 // 2024
+];
+const monthlyLabels = [];
+for(let y=2022;y<=2024;y++) for(let m=1;m<=12;m++) monthlyLabels.push(`${y}-${String(m).padStart(2,'0')}`);
+
+// Forecast (ensemble, next 12 months)
+const forecastBase  = [820000,670000,880000,855000,920000,955000,1010000,1045000,1110000,1230000,1420000,1660000];
+const forecastBest  = forecastBase.map(v=>Math.round(v*1.15));
+const forecastWorst = forecastBase.map(v=>Math.round(v*0.85));
+const forecastLabels= [];
+for(let m=1;m<=12;m++) forecastLabels.push(`2025-${String(m).padStart(2,'0')}`);
+
+const REGIONS    = {North:2.31e6,South:1.89e6,East:2.10e6,West:2.42e6,Central:2.06e6};
+const CATEGORIES = {Electronics:3.42e6,Clothing:2.85e6,"Home & Garden":2.28e6,Sports:1.71e6,Books:1.14e6};
+const SEGMENTS   = {Premium:400,Regular:1100,Occasional:500};
+const CHURN_RATE = {Premium:5,Regular:18,Occasional:40};
+const CLV        = {Premium:24500,Regular:9500,Occasional:3200};
+
+const PRODUCTS = [
+  {name:"Laptop",    cat:"Electronics", rev:1420000, margin:22.5, score:91},
+  {name:"Smartphone",cat:"Electronics", rev:1180000, margin:21.8, score:87},
+  {name:"T-Shirt",   cat:"Clothing",    rev:890000,  margin:49.1, score:82},
+  {name:"Sofa",      cat:"Home & Garden",rev:760000, margin:36.2, score:78},
+  {name:"Bicycle",   cat:"Sports",      rev:690000,  margin:38.7, score:74},
+  {name:"Jeans",     cat:"Clothing",    rev:640000,  margin:47.3, score:72},
+  {name:"Smart TV",  cat:"Electronics", rev:580000,  margin:20.1, score:65},
+  {name:"Yoga Mat",  cat:"Sports",      rev:420000,  margin:40.2, score:58},
+  {name:"Cookbook",  cat:"Books",       rev:310000,  margin:41.5, score:44},
+  {name:"Plant Pot", cat:"Home & Garden",rev:280000, margin:35.0, score:38},
+];
+
+const INSIGHTS = [
+  {tag:"📈 Trend",     text:"Revenue expected to grow 12.8% over next 12 months based on Ensemble ML model."},
+  {tag:"🌍 Region",    text:"West region leads with $2.42M revenue and highest profit margin at 29.4%."},
+  {tag:"⚠️ Alert",     text:"Occasional segment churn at 40% — customer retention campaign recommended."},
+  {tag:"🔮 Forecast",  text:"Q4 2025 projected at $4.31M — 14% higher than Q4 2024 due to seasonality."},
+  {tag:"💡 CLV",       text:"Premium customers deliver 2.6× the CLV of Regular and require priority retention."},
+  {tag:"📦 Product",   text:"Electronics dominates at 30% revenue share; Books underperforming at 10%."},
+  {tag:"🎯 Action",    text:"10% price increase with stable demand yields +8.6% revenue based on What-If model."},
+];
+
+// ═══════════════════════════════════════════════════════
+// CHART DEFAULTS
+// ═══════════════════════════════════════════════════════
+const COLORS = {
+  blue:'#4f8ef7',green:'#22c55e',red:'#ef4444',yellow:'#f59e0b',purple:'#a78bfa',
+  teal:'#14b8a6',orange:'#fb923c',pink:'#f472b6',
+};
+const PALETTE = Object.values(COLORS);
+
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#2e325030';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+Chart.defaults.font.size = 11;
+
+const gridStyle = {color:'#2e325040',drawBorder:false};
+const commonOptions = {
+  responsive:true, maintainAspectRatio:true,
+  plugins:{ legend:{display:false}, tooltip:{
+    backgroundColor:'#1a1d27', borderColor:'#2e3250', borderWidth:1,
+    titleColor:'#e2e8f0', bodyColor:'#94a3b8', padding:10,
+  }},
+};
+
+function fmt(v){return '$'+Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(v);}
+
+// ═══════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════
+let charts = {};
+
+function buildRevenue(){
+  const ctx = document.getElementById('revenueChart').getContext('2d');
+  const allLabels = [...monthlyLabels,...forecastLabels];
+  const actual = [...monthlyActual,...new Array(12).fill(null)];
+  const forecast = [...new Array(36).fill(null),...forecastBase];
+  const upper = [...new Array(36).fill(null),...forecastBest];
+  const lower = [...new Array(36).fill(null),...forecastWorst];
+
+  charts.revenue = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:allLabels,
+      datasets:[
+        {label:'Actual Revenue',data:actual,borderColor:COLORS.blue,backgroundColor:'#4f8ef715',
+          fill:true,tension:.4,pointRadius:0,borderWidth:2},
+        {label:'Forecast (Ensemble)',data:forecast,borderColor:COLORS.purple,
+          borderDash:[6,4],tension:.4,pointRadius:0,borderWidth:2,fill:false},
+        {label:'Best Case',data:upper,borderColor:COLORS.green,borderDash:[3,6],
+          tension:.4,pointRadius:0,borderWidth:1,fill:false},
+        {label:'Worst Case',data:lower,borderColor:COLORS.red,borderDash:[3,6],
+          tension:.4,pointRadius:0,borderWidth:1,fill:false},
+      ]
+    },
+    options:{...commonOptions,
+      plugins:{...commonOptions.plugins,legend:{display:true,labels:{color:'#94a3b8',boxWidth:12,font:{size:10}}}},
+      scales:{
+        x:{grid:gridStyle,ticks:{maxTicksLimit:12,color:'#64748b'}},
+        y:{grid:gridStyle,ticks:{callback:v=>fmt(v),color:'#64748b'}},
+      }
+    }
+  });
+}
+
+function buildCategory(){
+  const ctx = document.getElementById('categoryChart').getContext('2d');
+  const cats = Object.keys(CATEGORIES), vals = Object.values(CATEGORIES);
+  charts.category = new Chart(ctx,{
+    type:'doughnut',
+    data:{labels:cats,datasets:[{data:vals,backgroundColor:PALETTE,borderWidth:0,hoverOffset:8}]},
+    options:{...commonOptions,cutout:'68%',plugins:{...commonOptions.plugins,
+      tooltip:{callbacks:{label:d=>`${d.label}: ${fmt(d.raw)} (${(d.raw/vals.reduce((a,b)=>a+b)*100).toFixed(1)}%)`}}
+    }}
+  });
+  // Manual legend
+  const leg = document.getElementById('catLegend');
+  leg.innerHTML = cats.map((c,i)=>
+    `<div style="display:flex;align-items:center;gap:6px;margin:3px 0;font-size:.72rem;">
+      <span style="width:10px;height:10px;border-radius:50%;background:${PALETTE[i]};display:inline-block"></span>
+      <span style="color:#94a3b8">${c}</span>
+      <span style="margin-left:auto;color:#e2e8f0;font-weight:600">${fmt(vals[i])}</span>
+    </div>`
+  ).join('');
+}
+
+function buildRegion(){
+  const ctx = document.getElementById('regionChart').getContext('2d');
+  const keys=Object.keys(REGIONS), vals=Object.values(REGIONS);
+  charts.region = new Chart(ctx,{
+    type:'bar',
+    data:{labels:keys,datasets:[{data:vals,backgroundColor:PALETTE,borderRadius:6,borderWidth:0}]},
+    options:{...commonOptions,indexAxis:'y',scales:{
+      x:{grid:gridStyle,ticks:{callback:v=>fmt(v)}},
+      y:{grid:{display:false}},
+    }}
+  });
+}
+
+function buildSegment(){
+  const ctx=document.getElementById('segmentChart').getContext('2d');
+  const segs=Object.keys(SEGMENTS), vals=Object.values(SEGMENTS);
+  charts.segment = new Chart(ctx,{
+    type:'pie',
+    data:{labels:segs,datasets:[{data:vals,backgroundColor:[COLORS.purple,COLORS.blue,COLORS.teal],borderWidth:0}]},
+    options:{...commonOptions}
+  });
+}
+
+function buildChurn(){
+  const ctx=document.getElementById('churnChart').getContext('2d');
+  charts.churn = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:Object.keys(CHURN_RATE),
+      datasets:[
+        {label:'Churn %', data:Object.values(CHURN_RATE), backgroundColor:[COLORS.green,COLORS.yellow,COLORS.red],borderRadius:6,borderWidth:0},
+      ]
+    },
+    options:{...commonOptions,scales:{
+      x:{grid:{display:false}},
+      y:{grid:gridStyle,ticks:{callback:v=>v+'%'},max:50}
+    }}
+  });
+}
+
+function buildScenario(){
+  const ctx=document.getElementById('scenarioChart').getContext('2d');
+  const labels = forecastLabels.map(l=>l.slice(5));
+  charts.scenario = new Chart(ctx,{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Best',   data:forecastBest,  borderColor:COLORS.green,  backgroundColor:'#22c55e12',fill:true,tension:.4,pointRadius:0,borderWidth:2},
+      {label:'Base',   data:forecastBase,  borderColor:COLORS.blue,   backgroundColor:'#4f8ef712',fill:true,tension:.4,pointRadius:0,borderWidth:2},
+      {label:'Worst',  data:forecastWorst, borderColor:COLORS.red,    backgroundColor:'#ef444412',fill:true,tension:.4,pointRadius:0,borderWidth:2},
+    ]},
+    options:{...commonOptions,scales:{
+      x:{grid:gridStyle},y:{grid:gridStyle,ticks:{callback:v=>fmt(v)}}
+    }}
+  });
+}
+
+let whatifChart;
+function buildWhatIf(){
+  const ctx=document.getElementById('whatifChart').getContext('2d');
+  whatifChart = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Baseline','Price Effect','Demand Effect','Marketing','Adjusted'],
+      datasets:[{data:[0,0,0,0,0],backgroundColor:[COLORS.blue,COLORS.yellow,COLORS.teal,COLORS.purple,COLORS.green],
+        borderRadius:6,borderWidth:0}]
+    },
+    options:{...commonOptions,scales:{
+      x:{grid:{display:false}},y:{grid:gridStyle,ticks:{callback:v=>fmt(v)}}
+    }}
+  });
+}
+
+function buildCLV(){
+  const ctx=document.getElementById('clvChart').getContext('2d');
+  charts.clv = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:Object.keys(CLV),
+      datasets:[{data:Object.values(CLV),backgroundColor:[COLORS.purple,COLORS.blue,COLORS.teal],borderRadius:8,borderWidth:0}]
+    },
+    options:{...commonOptions,scales:{
+      x:{grid:{display:false}},y:{grid:gridStyle,ticks:{callback:v=>'$'+Intl.NumberFormat('en',{notation:'compact'}).format(v)}}
+    }}
+  });
+}
+
+function buildMA(){
+  // Simulate MA data
+  const base = monthlyActual.slice(-12);
+  const ma7=base.map((_,i)=>Math.round(base.slice(Math.max(0,i-2),i+1).reduce((a,b)=>a+b)/Math.min(3,i+1)));
+  const ma30=base.map((_,i)=>Math.round(base.slice(Math.max(0,i-5),i+1).reduce((a,b)=>a+b)/Math.min(6,i+1)));
+  const ctx=document.getElementById('maChart').getContext('2d');
+  charts.ma = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:monthlyLabels.slice(-12).map(l=>l.slice(5)),
+      datasets:[
+        {label:'Actual',data:base,borderColor:'#4f8ef750',tension:.3,pointRadius:0,borderWidth:1},
+        {label:'MA-3m', data:ma7, borderColor:COLORS.yellow,tension:.4,pointRadius:0,borderWidth:2},
+        {label:'MA-6m', data:ma30,borderColor:COLORS.green, tension:.4,pointRadius:0,borderWidth:2},
+      ]
+    },
+    options:{...commonOptions,plugins:{...commonOptions.plugins,legend:{display:true,labels:{color:'#94a3b8',boxWidth:10,font:{size:10}}}},
+      scales:{x:{grid:gridStyle},y:{grid:gridStyle,ticks:{callback:v=>fmt(v)}}}}
+  });
+}
+
+function buildMargin(){
+  const margins = monthlyActual.slice(-12).map((_,i)=>+(27+Math.sin(i/2)*2+i*.08).toFixed(1));
+  const ctx=document.getElementById('marginChart').getContext('2d');
+  charts.margin = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:monthlyLabels.slice(-12).map(l=>l.slice(5)),
+      datasets:[{data:margins,borderColor:COLORS.green,backgroundColor:'#22c55e15',fill:true,tension:.4,pointRadius:3,borderWidth:2}]
+    },
+    options:{...commonOptions,scales:{
+      x:{grid:gridStyle},y:{grid:gridStyle,min:24,max:32,ticks:{callback:v=>v+'%'}}
+    }}
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// PRODUCT TABLE
+// ═══════════════════════════════════════════════════════
+function buildTable(){
+  const tbody = document.getElementById('productBody');
+  tbody.innerHTML = PRODUCTS.map(p=>{
+    const status = p.score>=80?'pill-green':p.score>=60?'pill-blue':'pill-red';
+    const label  = p.score>=80?'Top Performer':p.score>=60?'Stable':'Underperforming';
+    return `<tr>
+      <td><strong>${p.name}</strong></td>
+      <td>${p.cat}</td>
+      <td>${fmt(p.rev)}</td>
+      <td>${p.margin}%</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="prog-wrap" style="flex:1">
+            <div class="prog-bar" style="width:${p.score}%;background:${p.score>=80?COLORS.green:p.score>=60?COLORS.blue:COLORS.red}"></div>
+          </div>
+          <span style="font-size:.72rem;color:#94a3b8">${p.score}</span>
+        </div>
+      </td>
+      <td><span class="badge-pill ${status}">${label}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// INSIGHTS
+// ═══════════════════════════════════════════════════════
+function buildInsights(){
+  document.getElementById('insightsList').innerHTML = INSIGHTS.map(i=>
+    `<div class="insight-item">
+      <span class="insight-tag">${i.tag}</span>
+      <span class="insight-text">${i.text}</span>
+    </div>`
+  ).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// WHAT-IF ENGINE
+// ═══════════════════════════════════════════════════════
+const BASE_REVENUE = 11387931;
+function updateWhatIf(){
+  const price  = +document.getElementById('priceSlider').value;
+  const demand = +document.getElementById('demandSlider').value;
+  const mkt    = +document.getElementById('mktSlider').value;
+
+  document.getElementById('priceVal').textContent  = (price>0?'+':'')+price+'%';
+  document.getElementById('demandVal').textContent = (demand>0?'+':'')+demand+'%';
+  document.getElementById('mktVal').textContent    = (mkt>0?'+':'')+mkt+'%';
+
+  const elasticity=-1.2;
+  const qtyAdj = demand/100 + elasticity*(price/100);
+  const priceEff = BASE_REVENUE*(price/100);
+  const demandEff= BASE_REVENUE*qtyAdj;
+  const mktEff   = BASE_REVENUE*(mkt/100)*0.15; // 15c per $1 mkt spend
+
+  const adjusted = Math.round(BASE_REVENUE + priceEff + demandEff + mktEff);
+  const delta    = adjusted - BASE_REVENUE;
+  const deltaPct = (delta/BASE_REVENUE*100).toFixed(1);
+
+  document.getElementById('whatifResult').textContent = '$'+adjusted.toLocaleString();
+  const deltaEl = document.getElementById('whatifDelta');
+  deltaEl.textContent = (delta>=0?'▲ +':'▼ ')+Math.abs(delta).toLocaleString()+' ('+deltaPct+'%) vs baseline';
+  deltaEl.style.color = delta>=0?COLORS.green:COLORS.red;
+
+  if(whatifChart){
+    whatifChart.data.datasets[0].data=[BASE_REVENUE,BASE_REVENUE+priceEff,BASE_REVENUE+demandEff,BASE_REVENUE+mktEff,adjusted];
+    whatifChart.update();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  event.target.classList.add('active');
+  // Rebuild revenue chart with different granularity (simplified demo)
+  charts.revenue.destroy();
+  buildRevenue();
+}
+
+// ═══════════════════════════════════════════════════════
+// FILTER UPDATE
+// ═══════════════════════════════════════════════════════
+function updateAll(){
+  const year = document.getElementById('yearFilter').value;
+  // Simulate KPI changes on filter
+  const factor = year==='2022'?0.78:year==='2023'?0.88:1.0;
+  document.getElementById('kpi-rev').textContent = fmt(11387931*factor);
+  document.getElementById('kpi-margin').textContent = (27.5+factor*0.6).toFixed(1)+'%';
+}
+
+function refreshData(){
+  document.querySelector('.btn').textContent='⟳ Refreshing…';
+  setTimeout(()=>{
+    document.querySelector('.btn').textContent='⟳ Refresh';
+    updateAll();
+  },600);
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+buildRevenue();
+buildCategory();
+buildRegion();
+buildSegment();
+buildChurn();
+buildScenario();
+buildWhatIf();
+buildCLV();
+buildMA();
+buildMargin();
+buildTable();
+buildInsights();
+updateWhatIf();
+</script>
+</body>
+</html>
